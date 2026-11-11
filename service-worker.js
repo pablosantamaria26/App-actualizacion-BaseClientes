@@ -1,4 +1,4 @@
-const VERSION = "v10";               // 👈 CAMBIÁS SOLO ESTO CUANDO QUERÉS FORZAR UPDATE
+const VERSION = "v11";               // 👈 CAMBIÁS SOLO ESTO CUANDO QUERÉS FORZAR UPDATE
 const CACHE = `ml-clientes-${VERSION}`;
 
 const ASSETS = [

@@ -182,6 +182,33 @@
         <div id="vendedoresList" class="space-y-2"></div>
       </div>
 
+      <!-- Clientes que no ve ningún vendedor activo (11/11/2026): se muestran con su procedencia, sin moverlos. -->
+      <div id="pendientesBox" class="hidden bg-white rounded-2xl border border-amber-300 shadow-sm p-4"></div>
+
+      <!-- Préstamo de cartera (11/11/2026): se administra acá; antes estaba en Admin Queruclor. -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <h2 class="text-sm font-black uppercase tracking-wide text-slate-500 mb-1">Prestar cartera</h2>
+        <p class="text-xs text-slate-500 font-semibold mb-3">Cada vendedor ve solo sus clientes en Pedidos Queruclor. Si uno cubre a otro, prestale la cartera hasta una fecha: después deja de verla sola. No cambia quién es el titular de los clientes.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="prDe" class="text-[11px] font-black uppercase tracking-wide text-slate-400">Cartera de</label>
+            <select id="prDe" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label for="prA" class="text-[11px] font-black uppercase tracking-wide text-slate-400">La atiende</label>
+            <select id="prA" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label for="prHasta" class="text-[11px] font-black uppercase tracking-wide text-slate-400">Hasta el</label>
+            <input id="prHasta" type="date" class="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold" />
+          </div>
+        </div>
+        <button id="btnPrestar" type="button" class="w-full mt-3 bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl active:scale-95 transition">
+          <i class="fas fa-handshake mr-1.5"></i>Prestar cartera
+        </button>
+        <div id="prestamosList" class="mt-3 space-y-2"></div>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
         <h2 class="text-sm font-black uppercase tracking-wide text-slate-500 mb-3">Dar de alta un vendedor nuevo</h2>
         <div class="grid grid-cols-2 gap-3">
@@ -528,6 +555,134 @@
         } catch (_) { carteraCounts = {}; }
       }
       renderVendedoresList();
+      cargarPendientes();
+      cargarPrestamos();
+    }
+
+    /* =========================================================
+       CLIENTES PENDIENTES DE ASIGNACIÓN (11/11/2026)
+       Clientes cuyo titular está dado de baja o que no tienen vendedor: ningún vendedor activo los ve.
+       Solo se muestran, con su procedencia; no se mueven. Para asignarlos: Migrar cartera (los de un
+       vendedor dado de baja) o editar cada cliente en Clientes (los que no tienen vendedor).
+       ========================================================= */
+    let pendientes = null;          // { procedencia: [clientes] } · null = sin leer
+    async function cargarPendientes() {
+      const deBaja = vendedoresTodos.filter(v => !v.activo && v.username !== "admin").map(v => v.nombre);
+      try {
+        const prev = await apiCartera("preview_cartera", { vendedores: deBaja.concat([""]) });
+        pendientes = {};
+        (prev.clientes || []).forEach(c => { const k = String(c.vendedor || "").trim().toUpperCase(); (pendientes[k] = pendientes[k] || []).push(c); });
+      } catch (_) { pendientes = null; }
+      renderPendientes(); renderMigOrigenes(); renderVendedoresList();
+    }
+    function renderPendientes() {
+      const box = $("pendientesBox");
+      const grupos = pendientes ? Object.entries(pendientes).filter(([, l]) => l.length) : [];
+      if (!grupos.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+      const total = grupos.reduce((s, [, l]) => s + l.length, 0);
+      grupos.sort((a, b) => (a[0] === "") - (b[0] === "") || b[1].length - a[1].length);
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <h2 class="text-sm font-black uppercase tracking-wide text-amber-700 mb-1">Clientes pendientes de asignación (${total})</h2>
+        <p class="text-xs text-slate-500 font-semibold mb-3">Ningún vendedor activo los ve en su cartera. Conservan su procedencia hasta que se asignen: los de un vendedor dado de baja, desde <b>Migrar cartera</b>; los que no tienen vendedor, editando cada uno en <b>Clientes</b>.</p>
+        <div class="space-y-2">${grupos.map(([proc, l]) => `
+          <details class="rounded-xl border border-amber-200 bg-amber-50">
+            <summary class="px-3 py-2.5 text-sm font-black text-amber-900 cursor-pointer flex items-center gap-2">
+              <span class="flex-1 min-w-0">${proc ? "De " + escapeHtml(proc) + " · dado de baja" : "Sin vendedor"}</span>
+              <span class="tabular flex-none">${l.length}</span>
+            </summary>
+            <div class="px-3 pb-3 space-y-1 max-h-72 overflow-y-auto">${l.map(c => `
+              <div class="text-xs font-semibold text-slate-600 bg-white rounded-lg px-2.5 py-1.5 flex gap-2">
+                <span class="font-black tabular flex-none">${escapeHtml(c.id)}</span>
+                <span class="flex-1 min-w-0 truncate">${escapeHtml([c.nombre, c.apellido].filter(Boolean).join(" · "))}</span>
+                <span class="text-slate-400 flex-none">${escapeHtml(c.localidad || "")}</span>
+              </div>`).join("")}</div>
+          </details>`).join("")}</div>`;
+    }
+
+    /* =========================================================
+       PRÉSTAMO DE CARTERA (11/11/2026)
+       Lo publica el Worker de Queruclor (queruclor-api, /api/vendedores) y lo leen Pedidos Queruclor.
+       Se guarda el mapa entero: se vuelve a leer justo antes de escribir, para no pisar otro cambio.
+       ========================================================= */
+    const QR_API = "https://queruclor-api.santamariapablodaniel.workers.dev/api/vendedores";
+    const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    let prestamosSrv = null;        // [{id, nombre, cubre:[{de,hasta,desde}]}] · null = sin leer
+    async function leerPrestamos() {
+      const r = await fetch(QR_API, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return ((await r.json()).vendedores || []);
+    }
+    async function cargarPrestamos() {
+      try { prestamosSrv = await leerPrestamos(); } catch (_) { prestamosSrv = null; }
+      renderPrestamos();
+    }
+    function renderPrestamos() {
+      const act = vendedoresCache.filter(v => v.username !== "admin" && String(v.nombre).toUpperCase() !== "MERCADO LIMPIO");
+      const opts = sel => act.map(v => `<option value="${escapeHtml(v.nombre)}" ${v.nombre === sel ? "selected" : ""}>${escapeHtml(v.nombre)}</option>`).join("");
+      const de = $("prDe").value || (act[0] || {}).nombre, a = $("prA").value || (act[1] || {}).nombre;
+      $("prDe").innerHTML = opts(de); $("prA").innerHTML = opts(a);
+      if (!$("prHasta").value) { const d = new Date(); d.setDate(d.getDate() + 7); $("prHasta").value = d.toISOString().slice(0, 10); }
+      $("prHasta").min = hoyISO();
+      const box = $("prestamosList");
+      if (prestamosSrv === null) { box.innerHTML = `<p class="text-xs font-semibold text-red-600">No se pudieron leer los préstamos vigentes. Revisá la conexión.</p>`; return; }
+      const vig = prestamosSrv.flatMap(v => (v.cubre || []).filter(p => p.hasta >= hoyISO()).map(p => ({ a: v.nombre, de: p.de, hasta: p.hasta })));
+      const fecha = s => { const [y, m, d] = s.split("-"); return d + "/" + m; };
+      box.innerHTML = vig.length ? vig.map(p => `
+        <div class="flex items-center gap-2 p-2.5 rounded-xl border border-blue-200 bg-blue-50 text-sm">
+          <span class="flex-1 min-w-0 font-semibold"><b>${escapeHtml(p.a)}</b> atiende la cartera de <b>${escapeHtml(p.de)}</b> hasta el ${fecha(p.hasta)}</span>
+          <button type="button" class="pr-fin flex-none px-3 py-1.5 rounded-lg bg-white border border-blue-300 text-blue-700 font-black text-xs" data-de="${escapeHtml(p.de)}" data-a="${escapeHtml(p.a)}">Terminar ya</button>
+        </div>`).join("") : `<p class="text-xs font-semibold text-slate-400">No hay carteras prestadas.</p>`;
+      box.querySelectorAll(".pr-fin").forEach(b => b.addEventListener("click", () => terminarPrestamo(b.dataset.de, b.dataset.a)));
+    }
+    /* cambio(lista) modifica la lista leída recién; se guarda con el token de Administración de este equipo. */
+    async function guardarPrestamos(cambio) {
+      const lista = await leerPrestamos();
+      const r0 = cambio(lista); if (r0 && r0.error) return r0;
+      const cuerpo = JSON.stringify({ vendedores: lista.map(v => ({ id: v.id, nombre: v.nombre, cubre: (v.cubre || []).filter(p => p.hasta >= hoyISO()) })) });
+      const enviar = () => fetch(QR_API, { method: "PUT", headers: { "Content-Type": "application/json", "X-QR-Token": localStorage.getItem(K_TOKEN) || "" }, body: cuerpo });
+      let r = await enviar();
+      if (r.status === 401 || r.status === 403) {
+        const t = (window.prompt("Token de Administración de este equipo (se pide una sola vez):") || "").trim();
+        if (!t) return { error: "Hace falta el token de Administración." };
+        localStorage.setItem(K_TOKEN, t);
+        r = await enviar();
+        if (r.status === 401 || r.status === 403) { localStorage.removeItem(K_TOKEN); return { error: "El token no es correcto." }; }
+      }
+      if (!r.ok) return { error: "El servidor no guardó el préstamo (HTTP " + r.status + ")." };
+      return { ok: true };
+    }
+    $("btnPrestar").addEventListener("click", async () => {
+      const de = $("prDe").value, a = $("prA").value, hasta = $("prHasta").value;
+      if (!de || !a || !hasta) return showToast("Completá cartera, quién la atiende y hasta cuándo", "error");
+      if (de === a) return showToast("Elegí dos vendedores distintos", "error");
+      if (hasta < hoyISO()) return showToast("La fecha ya pasó", "error");
+      const ok = await confirmModal("Prestar cartera", `<b>${escapeHtml(a)}</b> va a ver los clientes de <b>${escapeHtml(de)}</b> en Pedidos Queruclor hasta el ${escapeHtml(hasta.split("-").reverse().join("/"))}. Los clientes siguen siendo de ${escapeHtml(de)}.`);
+      if (!ok) return;
+      toggleLoading(true, "Guardando el préstamo…");
+      let res;
+      try {
+        res = await guardarPrestamos(lista => {
+          const x = lista.find(v => v.nombre === a);
+          if (!x) return { error: a + " no figura en el registro de Queruclor." };
+          x.cubre = (x.cubre || []).filter(p => p.de !== de).concat([{ de, hasta, desde: hoyISO() }]);
+        });
+      } catch (e) { res = { error: "Sin conexión: no se guardó." }; }
+      toggleLoading(false);
+      await cargarPrestamos();
+      await resultadoModal(res.ok ? "Préstamo guardado" : "No se guardó", lineaResultado(!!res.ok, res.ok ? a + " atiende la cartera de " + de + " hasta el " + hasta.split("-").reverse().join("/") + "." : res.error));
+    });
+    async function terminarPrestamo(de, a) {
+      const ok = await confirmModal("Terminar préstamo", `<b>${escapeHtml(a)}</b> deja de ver la cartera de <b>${escapeHtml(de)}</b> ahora mismo.`);
+      if (!ok) return;
+      toggleLoading(true, "Terminando el préstamo…");
+      let res;
+      try {
+        res = await guardarPrestamos(lista => { const x = lista.find(v => v.nombre === a); if (x) x.cubre = (x.cubre || []).filter(p => p.de !== de); });
+      } catch (e) { res = { error: "Sin conexión: no se guardó." }; }
+      toggleLoading(false);
+      await cargarPrestamos();
+      await resultadoModal(res.ok ? "Préstamo terminado" : "No se guardó", lineaResultado(!!res.ok, res.ok ? a + " ya no ve la cartera de " + de + "." : res.error));
     }
 
     function poblarSelectsVendedor() {
@@ -576,7 +731,7 @@
         </div>
       `).join("") + (archivados.length ? `
         <details class="mt-2"><summary class="text-xs font-black text-slate-400 cursor-pointer">Vendedores anteriores (${archivados.length})</summary>
-          <div class="mt-2 space-y-1">${archivados.map(v => `<div class="text-xs font-semibold text-slate-500 px-3 py-1.5 bg-slate-50 rounded-lg">${escapeHtml(v.nombre)} · dado de baja</div>`).join("")}</div>
+          <div class="mt-2 space-y-1">${archivados.map(v => { const n = pendientes ? (pendientes[String(v.nombre).toUpperCase()] || []).length : 0; return `<div class="text-xs font-semibold text-slate-500 px-3 py-1.5 bg-slate-50 rounded-lg">${escapeHtml(v.nombre)} · dado de baja${n ? ` · <span class="text-amber-700 font-black">${n} clientes pendientes de asignación</span>` : ""}</div>`; }).join("")}</div>
         </details>` : "");
 
       box.querySelectorAll(".vend-reem-btn").forEach(btn => {
@@ -814,9 +969,15 @@
     function renderMigOrigenes() {
       const box = $("migOrigenesList");
       const nombres = vendedoresCache.filter(v => v.username !== "admin");
+      /* Un vendedor dado de baja que todavía tiene clientes también es origen: así se asignan sus pendientes. */
+      const deBaja = vendedoresTodos.filter(v => !v.activo && v.username !== "admin" && pendientes && (pendientes[String(v.nombre).toUpperCase()] || []).length);
       box.innerHTML = nombres.map(v => `
         <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold cursor-pointer">
           <input type="checkbox" class="mig-origen-chk w-4 h-4" value="${escapeHtml(v.nombre)}"> ${escapeHtml(v.nombre)}
+        </label>
+      `).join("") + deBaja.map(v => `
+        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-amber-300 bg-amber-50 text-sm font-bold cursor-pointer">
+          <input type="checkbox" class="mig-origen-chk w-4 h-4" value="${escapeHtml(v.nombre)}"> <span class="min-w-0">${escapeHtml(v.nombre)} <span class="text-[11px] font-semibold text-amber-700">· dado de baja · ${pendientes[String(v.nombre).toUpperCase()].length} pendientes</span></span>
         </label>
       `).join("");
     }
