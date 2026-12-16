@@ -64,6 +64,7 @@
       <button class="tab-btn px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap" data-tab="descuentos"><i class="fas fa-percent mr-1.5"></i>Descuentos</button>
       <button class="tab-btn px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap" data-tab="vendedores"><i class="fas fa-user-tie mr-1.5"></i>Vendedores</button>
       <button class="tab-btn px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap" data-tab="migrar"><i class="fas fa-people-arrows mr-1.5"></i>Migrar Cartera</button>
+      <button class="tab-btn px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap" data-tab="redes"><i class="fab fa-whatsapp mr-1.5"></i>Redes</button>
     </nav>
   </header>
 
@@ -74,7 +75,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
         <h2 class="text-sm font-black uppercase tracking-wide text-slate-500 mb-3">Buscar / crear cliente</h2>
         <div class="flex gap-2">
-          <input id="numeroInput" type="text" inputmode="numeric" placeholder="Número de cliente" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input id="numeroInput" type="text" inputmode="numeric" placeholder="Número de cliente" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500" />
           <button id="btnBuscar" class="bg-blue-600 hover:bg-blue-500 text-white font-black px-5 rounded-xl active:scale-95 transition"><i class="fas fa-magnifying-glass"></i></button>
         </div>
         <p class="text-[11px] text-slate-400 font-semibold mt-2">Escribí el número y buscá — si no existe, lo podés dar de alta.</p>
@@ -111,7 +112,7 @@
           <input id="vendedorOtroInput" type="text" placeholder="Nombre del vendedor" class="w-full mt-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold hidden" />
         </div>
 
-        <div id="descuentoBox" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center gap-3">
+        <div id="descuentoBox" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-3">
           <i class="fas fa-percent text-blue-500"></i>
           <div class="flex-1">
             <div class="text-[11px] font-black uppercase tracking-wide text-blue-500">Descuento del cliente</div>
@@ -122,6 +123,20 @@
             <span class="text-sm font-black text-blue-500">%</span>
           </div>
           <button id="btnGuardarDescuento" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-3 py-2.5 rounded-lg active:scale-95">Guardar</button>
+        </div>
+
+        <div id="origenBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-location-arrow text-emerald-600"></i>
+            <div class="flex-1 min-w-0">
+              <div class="text-[11px] font-black uppercase tracking-wide text-emerald-600">¿De dónde vino este cliente?</div>
+              <div id="origenActual" class="text-[10px] text-emerald-700 font-semibold">Sin marcar todavía.</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="origenSelect" class="w-full sm:w-auto sm:flex-1 min-w-0 bg-white border border-emerald-300 rounded-lg px-2 py-2 text-xs font-bold"></select>
+            <button id="btnGuardarOrigen" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black px-3 py-2.5 rounded-lg active:scale-95">Guardar origen</button>
+          </div>
         </div>
 
         <div id="infoActual" class="hidden text-[11px] font-semibold text-slate-500 bg-slate-50 rounded-xl p-3"></div>
@@ -236,6 +251,30 @@
     </section>
 
     <!-- ============ TAB: MIGRAR CARTERA ============ -->
+    <section id="tab-redes" class="view-tab space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div class="min-w-0">
+            <h2 class="text-sm font-black uppercase tracking-wide text-slate-500">Cartera de redes</h2>
+            <p class="text-[11px] text-slate-400 font-semibold mt-1">Clientes nuevos marcados con su origen al darlos de alta. Los de la campaña de Facebook/Instagram que escribieron por WhatsApp son la cartera que estamos armando.</p>
+          </div>
+          <button id="btnRedesRecargar" class="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-black px-3 py-2 rounded-lg flex-none"><i class="fas fa-rotate mr-1"></i>Actualizar</button>
+        </div>
+        <div id="redesResumen" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3"></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center gap-2 flex-wrap mb-3">
+          <label class="text-[11px] font-black uppercase tracking-wide text-slate-400">Ver</label>
+          <select id="redesFiltro" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-xs font-bold flex-1 min-w-[10rem]">
+            <option value="redes">Solo campaña de redes (WhatsApp + mensajes)</option>
+            <option value="redes_whatsapp">Solo WhatsApp por la campaña</option>
+            <option value="todos">Todos los orígenes</option>
+          </select>
+        </div>
+        <div id="redesLista" class="space-y-2"><p class="text-[11px] text-slate-400 font-semibold">Todavía no se cargó.</p></div>
+      </div>
+    </section>
+
     <section id="tab-migrar" class="view-tab space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
         <h2 class="text-sm font-black uppercase tracking-wide text-slate-500 mb-3">1. Elegí de dónde migrar</h2>
@@ -993,6 +1032,7 @@
       $("vendedorOtroInput").classList.add("hidden");
       $("descuentoBox").classList.add("hidden");
       $("descuentoInput").value = "";
+      $("origenBox").classList.add("hidden");
       $("infoActual").classList.add("hidden");
       $("btnGuardarNuevo").disabled = false;
       $("btnReemplazar").disabled = true;
@@ -1051,6 +1091,9 @@
         $("btnReemplazar").disabled = false;
         $("estadoTexto").textContent = "Cliente encontrado — podés actualizarlo.";
 
+        // Origen del cliente (de dónde vino) — se consulta aparte, sin bloquear
+        cargarOrigenCliente(numero);
+
         // Descuento — carga aparte vía Supabase (frosty-term-20ea)
         $("descuentoBox").classList.remove("hidden");
         try {
@@ -1080,6 +1123,104 @@
       }
     });
 
+    /* =========================================================
+       ORIGEN DEL CLIENTE — de dónde vino (tabla clientes_origen, vía el Worker del Gestor)
+       ========================================================= */
+    const ORIGENES = [
+      { id: "redes_whatsapp", etiqueta: "Campaña de redes → escribió por WhatsApp", icono: "fab fa-whatsapp", color: "emerald" },
+      { id: "redes_mensaje",  etiqueta: "Facebook / Instagram (mensaje o comentario)", icono: "fab fa-facebook-messenger", color: "blue" },
+      { id: "vendedor",       etiqueta: "Lo consiguió el vendedor en la calle", icono: "fas fa-user-tie", color: "slate" },
+      { id: "recomendado",    etiqueta: "Recomendado por otro cliente", icono: "fas fa-people-arrows", color: "amber" },
+      { id: "local",          etiqueta: "Vino o llamó al depósito", icono: "fas fa-store", color: "slate" },
+      { id: "otro",           etiqueta: "Otro / no sabemos", icono: "fas fa-circle-question", color: "slate" },
+    ];
+    const CAMPANA_ACTUAL = "Cartera WhatsApp 17 km · v2 (dic-2026)";
+    const origenEtiqueta = id => (ORIGENES.find(o => o.id === id) || { etiqueta: id || "sin marcar" }).etiqueta;
+    const esRedes = id => id === "redes_whatsapp" || id === "redes_mensaje";
+
+    $("origenSelect").innerHTML = `<option value="">Elegir origen…</option>` + ORIGENES.map(o => `<option value="${o.id}">${escapeHtml(o.etiqueta)}</option>`).join("");
+
+    function radiosOrigen(nombre = "origenRadio") {
+      return `
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <div class="text-[11px] font-black uppercase tracking-wide text-emerald-700 mb-2"><i class="fas fa-location-arrow mr-1"></i>¿De dónde vino este cliente? <span class="text-red-500">*</span></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${ORIGENES.map(o => `
+              <label class="flex items-start gap-2 bg-white border border-emerald-100 rounded-lg px-2.5 py-2 cursor-pointer hover:border-emerald-400">
+                <input type="radio" name="${nombre}" value="${o.id}" class="mt-0.5 flex-none accent-emerald-600" />
+                <span class="text-xs font-bold text-slate-700 leading-tight"><i class="${o.icono} text-emerald-600 mr-1"></i>${escapeHtml(o.etiqueta)}</span>
+              </label>`).join("")}
+          </div>
+        </div>`;
+    }
+
+    async function cargarOrigenCliente(numero) {
+      $("origenBox").classList.remove("hidden");
+      $("origenActual").textContent = "Consultando…";
+      $("origenSelect").value = "";
+      try {
+        const r = await apiGestor({ action: "getOrigen", numero });
+        if (r.ok && r.origen) {
+          $("origenActual").textContent = origenEtiqueta(r.origen.origen) + (r.origen.campana ? " · " + r.origen.campana : "") + (r.origen.created_at ? " · marcado el " + new Date(r.origen.created_at).toLocaleDateString("es-AR") : "");
+          $("origenSelect").value = r.origen.origen;
+        } else {
+          $("origenActual").textContent = r.ok ? "Sin marcar todavía: elegí una opción y guardá." : (r.error || "No se pudo consultar.");
+        }
+      } catch (_) { $("origenActual").textContent = "No se pudo consultar el origen."; }
+    }
+
+    $("btnGuardarOrigen").addEventListener("click", async () => {
+      const numero = $("numeroInput").value.trim();
+      const origen = $("origenSelect").value;
+      if (!numero) return showToast("Buscá primero el cliente", "warn");
+      if (!origen) return showToast("Elegí de dónde vino el cliente", "warn");
+      toggleLoading(true);
+      try {
+        const r = await apiGestor({ action: "setOrigen", numero, origen, campana: esRedes(origen) ? CAMPANA_ACTUAL : null });
+        toggleLoading(false);
+        if (!r.ok) return showToast(r.error || "No se pudo guardar el origen", "error");
+        showToast("Origen guardado", "success");
+        $("origenActual").textContent = origenEtiqueta(origen) + (esRedes(origen) ? " · " + CAMPANA_ACTUAL : "");
+      } catch (_) { toggleLoading(false); showToast("Error de conexión al guardar el origen", "error"); }
+    });
+
+    /* Pestaña Redes: cuántos y cuáles */
+    let redesDatos = null;
+    async function cargarRedes() {
+      $("redesLista").innerHTML = `<p class="text-[11px] text-slate-400 font-semibold">Cargando…</p>`;
+      try {
+        const r = await apiGestor({ action: "listarOrigen" });
+        if (!r.ok) { $("redesLista").innerHTML = `<p class="text-xs text-red-600 font-bold">${escapeHtml(r.error || "No se pudo cargar")}</p>`; return; }
+        redesDatos = r;
+        pintarRedes();
+      } catch (_) { $("redesLista").innerHTML = `<p class="text-xs text-red-600 font-bold">Error de conexión.</p>`; }
+    }
+    function pintarRedes() {
+      if (!redesDatos) return;
+      const c = redesDatos.conteo || {};
+      const totalRedes = (c.redes_whatsapp || 0) + (c.redes_mensaje || 0);
+      const tarjeta = (num, titulo, clase) => `<div class="rounded-xl p-3 ${clase}"><div class="text-2xl font-black leading-none">${num}</div><div class="text-[10px] font-bold uppercase tracking-wide mt-1 leading-tight">${titulo}</div></div>`;
+      $("redesResumen").innerHTML =
+        tarjeta(c.redes_whatsapp || 0, "WhatsApp por la campaña", "bg-emerald-600 text-white") +
+        tarjeta(totalRedes, "Total campaña de redes", "bg-blue-50 text-blue-700 border border-blue-200") +
+        tarjeta(redesDatos.total || 0, "Clientes con origen marcado", "bg-slate-50 text-slate-600 border border-slate-200");
+      const filtro = $("redesFiltro").value;
+      const lista = (redesDatos.clientes || []).filter(x => filtro === "todos" ? true : filtro === "redes" ? esRedes(x.origen) : x.origen === filtro);
+      if (!lista.length) { $("redesLista").innerHTML = `<p class="text-[11px] text-slate-400 font-semibold">Todavía no hay clientes con este origen.</p>`; return; }
+      $("redesLista").innerHTML = lista.map(x => `
+        <div class="flex items-center gap-3 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+          <div class="w-9 h-9 rounded-full flex-none flex items-center justify-center ${x.origen === "redes_whatsapp" ? "bg-emerald-100 text-emerald-700" : esRedes(x.origen) ? "bg-blue-100 text-blue-700" : "bg-slate-200 text-slate-600"}"><i class="${(ORIGENES.find(o => o.id === x.origen) || ORIGENES[5]).icono}"></i></div>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-black truncate">#${escapeHtml(x.cliente_id)} · ${escapeHtml([x.nombre, x.apellido].filter(Boolean).join(" ") || "sin nombre")}</div>
+            <div class="text-[11px] text-slate-500 font-semibold truncate">${escapeHtml(x.localidad || "")}${x.vendedor ? " · " + escapeHtml(x.vendedor) : ""} · ${escapeHtml(origenEtiqueta(x.origen))}</div>
+          </div>
+          <div class="text-[10px] text-slate-400 font-bold flex-none text-right">${x.origen_fecha ? new Date(x.origen_fecha).toLocaleDateString("es-AR") : ""}</div>
+        </div>`).join("");
+    }
+    $("btnRedesRecargar").addEventListener("click", cargarRedes);
+    $("redesFiltro").addEventListener("change", pintarRedes);
+    document.querySelector('.tab-btn[data-tab="redes"]').addEventListener("click", () => { if (!redesDatos) cargarRedes(); });
+
     $("btnGuardarNuevo").addEventListener("click", () => guardarCliente("nuevo"));
     $("btnReemplazar").addEventListener("click", () => guardarCliente("reemplazo"));
 
@@ -1108,13 +1249,22 @@
           Vendedor: ${escapeHtml(vendedor)} ${cambiaVendedor ? '(cambia)' : ''}
         </div>
         <p class="text-xs text-slate-400">${modo === 'nuevo' ? 'Se va a crear este cliente.' : 'Se van a reemplazar sus datos.'}</p>
+        ${modo === "nuevo" ? radiosOrigen() : ""}
       `;
-      const ok = await confirmModal(modo === "nuevo" ? "Confirmar alta" : "Confirmar cambio", html);
-      if (!ok) return;
+      let origen = null;
+      while (true) {
+        const ok = await confirmModal(modo === "nuevo" ? "Confirmar alta" : "Confirmar cambio", html);
+        if (!ok) return;
+        if (modo !== "nuevo") break;
+        const marcado = document.querySelector('input[name="origenRadio"]:checked');
+        if (marcado) { origen = marcado.value; break; }
+        showToast("Marcá de dónde vino el cliente para poder crearlo", "warn");
+      }
 
       toggleLoading(true);
       try {
-        const data = await apiGestor({ action: "guardarCliente", modo, numero, nombre, apellido, domicilio, localidad, vendedor });
+        const extra = origen ? { origen, campana: esRedes(origen) ? CAMPANA_ACTUAL : null } : {};
+        const data = await apiGestor({ action: "guardarCliente", modo, numero, nombre, apellido, domicilio, localidad, vendedor, ...extra });
         toggleLoading(false);
         if (!data.ok) return showToast(data.error || "Error al guardar", "error");
         showToast(data.message || "Guardado correctamente", "success");
