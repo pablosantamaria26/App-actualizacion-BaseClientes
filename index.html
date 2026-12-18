@@ -112,6 +112,30 @@
           <input id="vendedorOtroInput" type="text" placeholder="Nombre del vendedor" class="w-full mt-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold hidden" />
         </div>
 
+        <!-- 18/12/2026 · CUIT y email del cliente: ficha única (factura de ARCA, aviso de reparto) -->
+        <div id="fiscalBox" class="bg-violet-50 border border-violet-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-file-invoice text-violet-600"></i>
+            <div class="flex-1 min-w-0">
+              <div class="text-[11px] font-black uppercase tracking-wide text-violet-700">Factura y avisos</div>
+              <div id="fiscalEstado" class="text-[10px] text-violet-700 font-semibold">Cliente nuevo: el CUIT es obligatorio. El email es obligatorio si viene de redes (Facebook, Instagram o WhatsApp); si lo pasó un vendedor y no lo tienen, se puede dejar vacío. Con el email le llegan la factura de ARCA y el aviso de que sale su pedido.</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <label for="cuitInput" class="text-[11px] font-black uppercase tracking-wide text-slate-500">CUIT <span class="fiscal-req text-red-500">*</span></label>
+              <input id="cuitInput" type="text" inputmode="numeric" autocomplete="off" placeholder="XX-XXXXXXXX-X" class="w-full mt-1 bg-white border border-violet-200 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+              <div id="cuitInfo" class="text-[10px] font-semibold mt-1 text-slate-500 break-words"></div>
+            </div>
+            <div class="min-w-0">
+              <label for="emailInput" class="text-[11px] font-black uppercase tracking-wide text-slate-500">Email <span class="fiscal-req text-red-500 normal-case tracking-normal">* si viene de redes</span></label>
+              <input id="emailInput" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nombre@dominio.com" class="w-full mt-1 bg-white border border-violet-200 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+              <div id="emailInfo" class="text-[10px] font-semibold mt-1 text-slate-500 break-words"></div>
+            </div>
+          </div>
+          <button id="btnGuardarFiscal" type="button" class="hidden w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white text-xs font-black px-4 py-2.5 rounded-lg active:scale-95">Guardar CUIT y email</button>
+        </div>
+
         <div id="descuentoBox" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-3">
           <i class="fas fa-percent text-blue-500"></i>
           <div class="flex-1">
@@ -1036,6 +1060,7 @@
       $("infoActual").classList.add("hidden");
       $("btnGuardarNuevo").disabled = false;
       $("btnReemplazar").disabled = true;
+      fiscalModo("nuevo");
     }
 
     $("vendedorSelect").addEventListener("change", () => {
@@ -1093,6 +1118,7 @@
 
         // Origen del cliente (de dónde vino) — se consulta aparte, sin bloquear
         cargarOrigenCliente(numero);
+        cargarFiscal(numero);
 
         // Descuento — carga aparte vía Supabase (frosty-term-20ea)
         $("descuentoBox").classList.remove("hidden");
@@ -1218,6 +1244,90 @@
     $("redesFiltro").addEventListener("change", pintarRedes);
     document.querySelector('.tab-btn[data-tab="redes"]').addEventListener("click", () => { if (!redesDatos) cargarRedes(); });
 
+    /* ── 18/12/2026 · CUIT y email del cliente (migración 080) ──────────────────────────────────
+       Una sola ficha por cliente con CUIT y email: la usan el aviso de reparto, la Caja y las facturas de ARCA.
+       Cliente nuevo: los dos obligatorios. Cliente ya cargado: no se exige nada; se completan con «Guardar CUIT y email». */
+    const PADRON_URL = "https://api-mercadolimpio.onrender.com/padron/";
+    const soloDig = v => String(v || "").replace(/\D/g, "");
+    function cuitOk(c) { const d = soloDig(c); if (d.length !== 11) return false; const p = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]; let s = 0; for (let i = 0; i < 10; i++) s += +d[i] * p[i]; let v = 11 - s % 11; if (v === 11) v = 0; return v !== 10 && v === +d[10]; }
+    const cuitFmt = c => { const d = soloDig(c); return d.length === 11 ? d.slice(0, 2) + "-" + d.slice(2, 10) + "-" + d.slice(10) : c; };
+    const mailOk = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || "").trim());
+    let fiscalActual = null, fiscalEsNuevo = true;
+    function fiscalModo(m, ficha) {
+      fiscalEsNuevo = m === "nuevo"; fiscalActual = ficha || null;
+      document.querySelectorAll(".fiscal-req").forEach(x => x.classList.toggle("hidden", !fiscalEsNuevo));
+      $("btnGuardarFiscal").classList.toggle("hidden", fiscalEsNuevo);
+      if (m === "nuevo") { $("cuitInput").value = ""; $("emailInput").value = ""; $("cuitInfo").textContent = ""; $("emailInfo").textContent = "";
+        $("fiscalEstado").textContent = "Cliente nuevo: el CUIT es obligatorio. El email es obligatorio si viene de redes (Facebook, Instagram o WhatsApp); si lo pasó un vendedor y no lo tienen, se puede dejar vacío. Con el email le llegan la factura de ARCA y el aviso de que sale su pedido."; }
+    }
+    function pintarEstadoFiscal() {
+      const f = fiscalActual || {};
+      const falta = [!f.cuit && "CUIT", !f.email && "email"].filter(Boolean);
+      $("fiscalEstado").textContent = falta.length ? "Le falta " + falta.join(" y ") + ". Si los tenés, cargalos y tocá «Guardar CUIT y email» (no es obligatorio para clientes ya cargados)." : "Tiene CUIT y email: le llegan la factura de ARCA y el aviso de reparto.";
+    }
+    async function cargarFiscal(numero) {
+      fiscalModo("existente");
+      $("fiscalEstado").textContent = "Consultando CUIT y email…";
+      try {
+        const r = await apiGestor({ action: "getFiscal", numero });
+        if (!r.ok) { $("fiscalEstado").textContent = r.error || "No se pudo consultar el CUIT y el email."; return; }
+        fiscalActual = r.ficha || {};
+        $("cuitInput").value = fiscalActual.cuit ? cuitFmt(fiscalActual.cuit) : "";
+        $("emailInput").value = fiscalActual.email || "";
+        pintarEstadoFiscal();
+      } catch (_) { $("fiscalEstado").textContent = "No se pudo consultar el CUIT y el email."; }
+    }
+    /* Lee y valida. obligatorio = alta nueva. Devuelve { cuit, email } o { error, campo }. */
+    function leerFiscal(obligatorio) {
+      const c = $("cuitInput").value.trim(), e = $("emailInput").value.trim().toLowerCase();
+      if (obligatorio && !c) return { error: "Falta el CUIT: sin CUIT no se le puede hacer la factura en ARCA.", campo: "cuitInput" };
+      if (c && !cuitOk(c)) return { error: "El CUIT no es válido (11 números con el dígito verificador). Revisalo.", campo: "cuitInput" };
+      if (e && !mailOk(e)) return { error: "El email no tiene un formato válido (nombre@dominio).", campo: "emailInput" };
+      return { cuit: c ? soloDig(c) : "", email: e };
+    }
+    /* Al salir del CUIT: formato y, si responde ARCA, la razón social y si va factura A o B (no bloquea). */
+    $("cuitInput").addEventListener("blur", async () => {
+      const c = $("cuitInput").value.trim(), info = $("cuitInfo");
+      info.className = "text-[10px] font-semibold mt-1 break-words text-slate-500";
+      if (!c) { info.textContent = ""; return; }
+      if (!cuitOk(c)) { info.className = "text-[10px] font-bold mt-1 break-words text-red-600"; info.textContent = "CUIT no válido: revisá los 11 números."; return; }
+      $("cuitInput").value = cuitFmt(c);
+      info.textContent = "Consultando en ARCA…";
+      try {
+        const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 9000);
+        const r = await fetch(PADRON_URL + soloDig(c), { signal: ctl.signal }).then(x => x.json()); clearTimeout(tm);
+        if ($("cuitInput").value !== cuitFmt(c)) return;
+        info.className = "text-[10px] font-bold mt-1 break-words text-emerald-700";
+        info.textContent = r && r.ok && r.nombre ? "ARCA: " + r.nombre + (r.comprobante && r.comprobante.letra ? " · factura " + r.comprobante.letra : "") : "CUIT válido.";
+      } catch (_) { info.textContent = "CUIT válido (ARCA no respondió ahora; no hace falta)."; }
+    });
+    $("emailInput").addEventListener("blur", () => {
+      const e = $("emailInput").value.trim(), info = $("emailInfo");
+      info.className = "text-[10px] font-bold mt-1 break-words " + (e && !mailOk(e) ? "text-red-600" : "text-slate-500");
+      info.textContent = e && !mailOk(e) ? "Revisá el email: tiene que ser nombre@dominio." : "";
+    });
+    $("btnGuardarFiscal").addEventListener("click", async () => {
+      const numero = $("numeroInput").value.trim();
+      if (!numero || !clienteActual) return showToast("Buscá primero el cliente", "warn");
+      const fx = leerFiscal(false);
+      if (fx.error) { showToast(fx.error, "warn"); $(fx.campo).focus(); return; }
+      const antes = fiscalActual || {};
+      const quitaMail = !fx.email && antes.email;
+      if (!fx.cuit && !fx.email && !quitaMail) return showToast("Escribí el CUIT o el email", "warn");
+      if (quitaMail && !(await confirmModal("Quitar el email", "Se le quita el email <b>" + escapeHtml(antes.email) + "</b>: no le van a llegar la factura ni el aviso de reparto.")) ) return;
+      const p = { action: "setFiscal", numero };
+      if (fx.cuit) p.cuit = fx.cuit;
+      if (fx.email || quitaMail) p.email = fx.email;
+      toggleLoading(true, "Guardando…");
+      try {
+        const r = await apiGestor(p);
+        toggleLoading(false);
+        if (!r.ok) return showToast(r.error || "No se pudo guardar", "error");
+        fiscalActual = r.ficha || fiscalActual; pintarEstadoFiscal();
+        showToast(r.repetida ? "Ya estaba así" : "CUIT y email guardados", "success");
+      } catch (_) { toggleLoading(false); showToast("Error de conexión al guardar", "error"); }
+    });
+
     $("btnGuardarNuevo").addEventListener("click", () => guardarCliente("nuevo"));
     $("btnReemplazar").addEventListener("click", () => guardarCliente("reemplazo"));
 
@@ -1233,6 +1343,8 @@
 
       if (!vendedor) return showToast("Seleccioná un vendedor", "warn");
       if (!numero || !nombre || !domicilio || !localidad) return showToast("Número, nombre, domicilio y localidad son obligatorios", "warn");
+      const fx = leerFiscal(modo === "nuevo");
+      if (fx.error) { showToast(fx.error, "warn"); $(fx.campo).focus(); return; }
 
       const cambiaVendedor = clienteActual && String(clienteActual.vendedor || "").trim() !== vendedor;
       const html = `
@@ -1245,25 +1357,53 @@
           <i class="fas ${cambiaVendedor ? 'fa-triangle-exclamation' : 'fa-check'}"></i>
           Vendedor: ${escapeHtml(vendedor)} ${cambiaVendedor ? '(cambia)' : ''}
         </div>
+        ${fx.cuit || fx.email ? `<div class="text-xs font-bold text-violet-700"><i class="fas fa-file-invoice mr-1"></i>${fx.cuit ? "CUIT " + escapeHtml(cuitFmt(fx.cuit)) : "sin CUIT"} · ${fx.email ? escapeHtml(fx.email) : "sin email"}</div>` : ""}
         <p class="text-xs text-slate-400">${modo === 'nuevo' ? 'Se va a crear este cliente.' : 'Se van a reemplazar sus datos.'}</p>
         ${modo === "nuevo" ? radiosOrigen() : ""}
+        ${modo === "nuevo" && !fx.email ? `<div id="origenMailBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-3">
+          <label for="origenMailInput" class="block text-[11px] font-black uppercase tracking-wide text-amber-800 mb-1"><i class="fas fa-envelope mr-1"></i>Email del cliente <span class="text-red-500">*</span></label>
+          <div class="text-xs font-semibold text-amber-800 mb-2">Si viene de redes (Facebook, Instagram o WhatsApp), el email es obligatorio.</div>
+          <input id="origenMailInput" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nombre@dominio.com" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+        </div>` : ""}
       `;
-      let origen = null;
+      let origen = null, origenPrevio = null, mailRedes = "";
+      /* 18/12/2026 (Pablo): el email es obligatorio solo para clientes de redes; uno que pasó un vendedor se carga sin email. */
+      const prepararMailRedes = () => {
+        const box = $("origenMailBox"); if (!box) return;
+        const radios = [...document.querySelectorAll('input[name="origenRadio"]')];
+        if (origenPrevio) { const r = radios.find(x => x.value === origenPrevio); if (r) r.checked = true; }
+        $("origenMailInput").value = mailRedes;
+        const pintar = () => { const m = radios.find(x => x.checked); box.classList.toggle("hidden", !(m && esRedes(m.value))); };
+        radios.forEach(x => x.addEventListener("change", () => { pintar(); if (x.checked && esRedes(x.value)) $("origenMailInput").focus(); }));
+        pintar();
+      };
       while (true) {
-        const ok = await confirmModal(modo === "nuevo" ? "Confirmar alta" : "Confirmar cambio", html);
+        const pr = confirmModal(modo === "nuevo" ? "Confirmar alta" : "Confirmar cambio", html);
+        prepararMailRedes();
+        const ok = await pr;
         if (!ok) return;
         if (modo !== "nuevo") break;
         const marcado = document.querySelector('input[name="origenRadio"]:checked');
-        if (marcado) { origen = marcado.value; break; }
-        showToast("Marcá de dónde vino el cliente para poder crearlo", "warn");
+        if (!marcado) { showToast("Marcá de dónde vino el cliente para poder crearlo", "warn"); continue; }
+        origen = origenPrevio = marcado.value;
+        if (esRedes(origen) && !fx.email) {
+          mailRedes = (($("origenMailInput") || {}).value || "").trim().toLowerCase();
+          if (!mailRedes) { showToast("Cliente de redes: cargá el email para poder crearlo", "warn"); continue; }
+          if (!mailOk(mailRedes)) { showToast("El email no tiene un formato válido (nombre@dominio)", "warn"); continue; }
+          fx.email = mailRedes; $("emailInput").value = mailRedes;
+        }
+        break;
       }
 
       toggleLoading(true);
       try {
         const extra = origen ? { origen, campana: esRedes(origen) ? CAMPANA_ACTUAL : null } : {};
+        if (fx.cuit) extra.cuit = fx.cuit;
+        if (fx.email) extra.email = fx.email;
         const data = await apiGestor({ action: "guardarCliente", modo, numero, nombre, apellido, domicilio, localidad, vendedor, ...extra });
         toggleLoading(false);
         if (!data.ok) return showToast(data.error || "Error al guardar", "error");
+        if (data.aviso) { showToast(data.aviso, "error"); buscarCliente(); return; }
         showToast(data.message || "Guardado correctamente", "success");
         buscarCliente();
       } catch (err) {
