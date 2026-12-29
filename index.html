@@ -118,12 +118,12 @@
             <i class="fas fa-file-invoice text-violet-600"></i>
             <div class="flex-1 min-w-0">
               <div class="text-[11px] font-black uppercase tracking-wide text-violet-700">Factura y avisos</div>
-              <div id="fiscalEstado" class="text-[10px] text-violet-700 font-semibold">Cliente nuevo: el CUIT es obligatorio. El email es obligatorio si viene de redes (Facebook, Instagram o WhatsApp); si lo pasó un vendedor y no lo tienen, se puede dejar vacío. Con el email le llegan la factura de ARCA y el aviso de que sale su pedido.</div>
+              <div id="fiscalEstado" class="text-[10px] text-violet-700 font-semibold">Cliente nuevo: el CUIT es opcional (se puede cargar sin CUIT y completarlo después; hace falta para la factura de ARCA). El email es obligatorio si viene de redes (Facebook, Instagram o WhatsApp); si lo pasó un vendedor y no lo tienen, se puede dejar vacío. Con el email le llegan la factura de ARCA y el aviso de que sale su pedido.</div>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="min-w-0">
-              <label for="cuitInput" class="text-[11px] font-black uppercase tracking-wide text-slate-500">CUIT <span class="fiscal-req text-red-500">*</span></label>
+              <label for="cuitInput" class="text-[11px] font-black uppercase tracking-wide text-slate-500">CUIT</label>
               <input id="cuitInput" type="text" inputmode="numeric" autocomplete="off" placeholder="XX-XXXXXXXX-X" class="w-full mt-1 bg-white border border-violet-200 rounded-xl px-3 py-2.5 text-sm font-semibold" />
               <div id="cuitInfo" class="text-[10px] font-semibold mt-1 text-slate-500 break-words"></div>
             </div>
@@ -1246,7 +1246,7 @@
 
     /* ── 18/12/2026 · CUIT y email del cliente (migración 080) ──────────────────────────────────
        Una sola ficha por cliente con CUIT y email: la usan el aviso de reparto, la Caja y las facturas de ARCA.
-       Cliente nuevo: los dos obligatorios. Cliente ya cargado: no se exige nada; se completan con «Guardar CUIT y email». */
+       Cliente nuevo: el CUIT es opcional (29/12/2026); el email, obligatorio solo si viene de redes. Cliente ya cargado: no se exige nada; se completan con «Guardar CUIT y email». */
     const PADRON_URL = "https://api-mercadolimpio.onrender.com/padron/";
     const soloDig = v => String(v || "").replace(/\D/g, "");
     function cuitOk(c) { const d = soloDig(c); if (d.length !== 11) return false; const p = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]; let s = 0; for (let i = 0; i < 10; i++) s += +d[i] * p[i]; let v = 11 - s % 11; if (v === 11) v = 0; return v !== 10 && v === +d[10]; }
@@ -1258,7 +1258,7 @@
       document.querySelectorAll(".fiscal-req").forEach(x => x.classList.toggle("hidden", !fiscalEsNuevo));
       $("btnGuardarFiscal").classList.toggle("hidden", fiscalEsNuevo);
       if (m === "nuevo") { $("cuitInput").value = ""; $("emailInput").value = ""; $("cuitInfo").textContent = ""; $("emailInfo").textContent = "";
-        $("fiscalEstado").textContent = "Cliente nuevo: el CUIT es obligatorio. El email es obligatorio si viene de redes (Facebook, Instagram o WhatsApp); si lo pasó un vendedor y no lo tienen, se puede dejar vacío. Con el email le llegan la factura de ARCA y el aviso de que sale su pedido."; }
+        $("fiscalEstado").textContent = "Cliente nuevo: el CUIT es opcional (se puede cargar sin CUIT y completarlo después; hace falta para la factura de ARCA). El email es obligatorio si viene de redes (Facebook, Instagram o WhatsApp); si lo pasó un vendedor y no lo tienen, se puede dejar vacío. Con el email le llegan la factura de ARCA y el aviso de que sale su pedido."; }
     }
     function pintarEstadoFiscal() {
       const f = fiscalActual || {};
@@ -1280,7 +1280,7 @@
     /* Lee y valida. obligatorio = alta nueva. Devuelve { cuit, email } o { error, campo }. */
     function leerFiscal(obligatorio) {
       const c = $("cuitInput").value.trim(), e = $("emailInput").value.trim().toLowerCase();
-      if (obligatorio && !c) return { error: "Falta el CUIT: sin CUIT no se le puede hacer la factura en ARCA.", campo: "cuitInput" };
+      /* 29/12/2026 (Pablo): el CUIT ya no es obligatorio en el alta, para no trabar la carga; se avisa en la confirmación. */
       if (c && !cuitOk(c)) return { error: "El CUIT no es válido (11 números con el dígito verificador). Revisalo.", campo: "cuitInput" };
       if (e && !mailOk(e)) return { error: "El email no tiene un formato válido (nombre@dominio).", campo: "emailInput" };
       return { cuit: c ? soloDig(c) : "", email: e };
@@ -1358,6 +1358,7 @@
           Vendedor: ${escapeHtml(vendedor)} ${cambiaVendedor ? '(cambia)' : ''}
         </div>
         ${fx.cuit || fx.email ? `<div class="text-xs font-bold text-violet-700"><i class="fas fa-file-invoice mr-1"></i>${fx.cuit ? "CUIT " + escapeHtml(cuitFmt(fx.cuit)) : "sin CUIT"} · ${fx.email ? escapeHtml(fx.email) : "sin email"}</div>` : ""}
+        ${modo === "nuevo" && !fx.cuit ? `<div id="sinCuitAviso" class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-800"><i class="fas fa-triangle-exclamation mr-1"></i>Se crea sin CUIT. Cargalo después desde su ficha: sin CUIT no se le puede hacer la factura de ARCA.</div>` : ""}
         <p class="text-xs text-slate-400">${modo === 'nuevo' ? 'Se va a crear este cliente.' : 'Se van a reemplazar sus datos.'}</p>
         ${modo === "nuevo" ? radiosOrigen() : ""}
         ${modo === "nuevo" && !fx.email ? `<div id="origenMailBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-3">
