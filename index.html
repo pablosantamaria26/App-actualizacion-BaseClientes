@@ -123,8 +123,8 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="min-w-0">
-              <label for="cuitInput" class="text-[11px] font-black uppercase tracking-wide text-slate-500">CUIT</label>
-              <input id="cuitInput" type="text" inputmode="numeric" autocomplete="off" placeholder="XX-XXXXXXXX-X" class="w-full mt-1 bg-white border border-violet-200 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+              <label for="cuitInput" class="text-[11px] font-black uppercase tracking-wide text-slate-500">CUIT, CUIL o DNI <span class="text-slate-400 normal-case tracking-normal font-semibold">· si solo tiene DNI, escribilo y se busca su CUIL</span></label>
+              <input id="cuitInput" type="text" inputmode="numeric" autocomplete="off" placeholder="XX-XXXXXXXX-X o el DNI" class="w-full mt-1 bg-white border border-violet-200 rounded-xl px-3 py-2.5 text-sm font-semibold" />
               <div id="cuitInfo" class="text-[10px] font-semibold mt-1 text-slate-500 break-words"></div>
             </div>
             <div class="min-w-0">
@@ -1281,15 +1281,43 @@
     function leerFiscal(obligatorio) {
       const c = $("cuitInput").value.trim(), e = $("emailInput").value.trim().toLowerCase();
       /* 29/12/2026 (Pablo): el CUIT ya no es obligatorio en el alta, para no trabar la carga; se avisa en la confirmación. */
+      /* 30/12/2026: si quedó un DNI escrito (7 u 8 números) todavía no se resolvió a CUIL: no se guarda así. */
+      if (c && esDni(c)) return { error: "Escribiste un DNI: esperá que aparezca el CUIL, o borralo.", campo: "cuitInput" };
       if (c && !cuitOk(c)) return { error: "El CUIT no es válido (11 números con el dígito verificador). Revisalo.", campo: "cuitInput" };
       if (e && !mailOk(e)) return { error: "El email no tiene un formato válido (nombre@dominio).", campo: "emailInput" };
       return { cuit: c ? soloDig(c) : "", email: e };
     }
+    /* 30/12/2026 · Cliente que solo da el DNI: se le pregunta a ARCA qué CUIL le corresponde (servidor de facturación,
+       /padron/dni/:dni), se escribe en el campo y se muestra el nombre para confirmar que es la persona. */
+    const esDni = v => { const n = soloDig(v).length; return n === 7 || n === 8; };
+    async function buscarPorDni(escrito) {
+      const dni = soloDig(escrito), info = $("cuitInfo");
+      const sigue = () => soloDig($("cuitInput").value) === dni;
+      info.className = "text-[10px] font-semibold mt-1 break-words text-slate-500"; info.textContent = "Buscando el CUIL de ese DNI en ARCA…";
+      let r;
+      try { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 40000);
+        r = await fetch(PADRON_URL + "dni/" + dni, { signal: ctl.signal }).then(x => x.json()); clearTimeout(tm); }
+      catch (_) { if (sigue()) { info.className = "text-[10px] font-bold mt-1 break-words text-red-600"; info.textContent = "No se pudo buscar el DNI en ARCA. Tocá el campo y salí de nuevo para reintentar, o borralo para cargar sin CUIT."; } return; }
+      if (!sigue()) return;
+      if (!r || r.ok === false) { info.className = "text-[10px] font-bold mt-1 break-words text-red-600"; info.textContent = "No se pudo buscar el DNI en ARCA" + (r && r.message ? " (" + r.message + ")" : "") + ". Tocá el campo y salí de nuevo para reintentar, o borralo para cargar sin CUIT."; return; }
+      const c = r.candidatos || [];
+      const elegir = x => { $("cuitInput").value = cuitFmt(x.cuit); info.className = "text-[10px] font-bold mt-1 break-words text-emerald-700";
+        info.textContent = "ARCA: " + (x.nombre || "sin nombre") + " · CUIL encontrado por el DNI" + (x.letra ? " · factura " + x.letra : "") + ". Revisá que sea la persona."; };
+      if (!c.length) { info.className = "text-[10px] font-bold mt-1 break-words text-red-600"; info.textContent = "ARCA no encuentra a nadie con el DNI " + dni + ". Revisalo con el cliente, o borrá el campo para cargar sin CUIT."; return; }
+      if (c.length === 1) return elegir(c[0]);
+      info.className = "text-[10px] font-bold mt-1 break-words text-slate-600"; info.textContent = "Hay " + c.length + " personas con ese DNI. Tocá la que corresponde: ";
+      c.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.dataset.cuil = x.cuit;
+        b.className = "block w-full text-left mt-1 px-2 py-1.5 rounded-lg border border-violet-200 bg-white text-[11px] font-bold text-violet-800 break-words";
+        b.textContent = (x.nombre || "sin nombre") + " · " + cuitFmt(x.cuit); b.onclick = () => elegir(x); info.appendChild(b); });
+    }
+    /* Al vaciar el campo, el aviso se borra mientras se escribe (no al salir): así el botón Guardar no se corre justo al tocarlo. */
+    $("cuitInput").addEventListener("input", () => { if (!$("cuitInput").value.trim()) $("cuitInfo").textContent = ""; });
     /* Al salir del CUIT: formato y, si responde ARCA, la razón social y si va factura A o B (no bloquea). */
     $("cuitInput").addEventListener("blur", async () => {
       const c = $("cuitInput").value.trim(), info = $("cuitInfo");
       info.className = "text-[10px] font-semibold mt-1 break-words text-slate-500";
       if (!c) { info.textContent = ""; return; }
+      if (esDni(c)) return buscarPorDni(c);
       if (!cuitOk(c)) { info.className = "text-[10px] font-bold mt-1 break-words text-red-600"; info.textContent = "CUIT no válido: revisá los 11 números."; return; }
       $("cuitInput").value = cuitFmt(c);
       info.textContent = "Consultando en ARCA…";
